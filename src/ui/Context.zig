@@ -354,7 +354,7 @@ fn reset(ui: *UI) void {
     ui.hit_records.clearRetainingCapacity();
     ui.hit_region_marks.clearRetainingCapacity();
     ui.focus_order.clearRetainingCapacity();
-    Accessibility.freeNodes(ui.allocator, ui.accessibility_nodes.items);
+    _ = ui.accessibility_arena.reset(.retain_capacity);
     ui.accessibility_nodes.clearRetainingCapacity();
     ui.accessibility_children.clearRetainingCapacity();
     ui.accessibility_node_indices.clearRetainingCapacity();

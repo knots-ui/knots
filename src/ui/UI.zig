@@ -84,6 +84,7 @@ hit_region_marks: std.ArrayList(HitRegionMark) = .empty,
 press_ancestors: std.ArrayList(Element.Id),
 hover_ancestors: std.ArrayList(Element.Id),
 focus_order: std.ArrayList(Element.Id),
+accessibility_arena: std.heap.ArenaAllocator,
 accessibility_nodes: std.ArrayList(Accessibility.Node),
 accessibility_enabled: bool = true,
 accessibility_children: std.ArrayList(Element.Id) = .empty,
@@ -132,6 +133,7 @@ pub fn init(allocator: Allocator, cfg: Config) !UI {
         .press_ancestors = .empty,
         .hover_ancestors = .empty,
         .focus_order = .empty,
+        .accessibility_arena = .init(allocator),
         .accessibility_nodes = .empty,
         .hit_counter = 0,
         .scroll_geoms = .empty,
@@ -161,7 +163,7 @@ pub fn deinit(self: *UI) void {
     self.press_ancestors.deinit(self.allocator);
     self.hover_ancestors.deinit(self.allocator);
     self.focus_order.deinit(self.allocator);
-    Accessibility.freeNodes(self.allocator, self.accessibility_nodes.items);
+    self.accessibility_arena.deinit();
     self.accessibility_nodes.deinit(self.allocator);
     self.accessibility_children.deinit(self.allocator);
     self.accessibility_node_indices.deinit(self.allocator);
@@ -691,15 +693,15 @@ pub fn consumeAccessibilityAction(self: *UI, id: Element.Id, action: Accessibili
 fn dupeAccessibilityText(self: *UI, content: []const u8) ![]const u8 {
     if (content.len == 0) return &.{};
     _ = std.unicode.Utf8View.init(content) catch return error.InvalidAccessibilityText;
-    return self.allocator.dupe(u8, content);
+    return self.accessibility_arena.allocator().dupe(u8, content);
 }
 
 fn freeAccessibilityText(self: *UI, content: []const u8) void {
-    if (content.len > 0) self.allocator.free(content);
+    if (content.len > 0) self.accessibility_arena.allocator().free(content);
 }
 
 fn freeAccessibilityNode(self: *UI, node: *Accessibility.Node) void {
-    Accessibility.freeNodes(self.allocator, node[0..1]);
+    Accessibility.freeNodes(self.accessibility_arena.allocator(), node[0..1]);
 }
 
 pub fn hovering(self: *UI, id: Element.Id) bool {
